@@ -22,20 +22,22 @@ function App() {
 
   const [searchTerm, setSearchTerm] = useState('')
   const [message, setMessage] = useState('')
-  const [loading, setLoading] = useState(false)
+  const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
   const [editingId, setEditingId] = useState(null)
 
-  // Fetch students
+  // Fetch all students
   const loadStudents = async () => {
     try {
       setLoading(true)
 
       const result = await getAllStudents()
-      setStudents(result.data || [])
+
+      // studentService already returns an array
+      setStudents(Array.isArray(result) ? result : [])
 
     } catch (error) {
-      console.error(error)
+      console.error('Fetch error:', error)
       setMessage(error.message)
     } finally {
       setLoading(false)
@@ -46,12 +48,14 @@ function App() {
     loadStudents()
   }, [])
 
-  // Handle form inputs
+  // Handle form input changes
   const handleChange = (e) => {
-    setForm({
-      ...form,
-      [e.target.name]: e.target.value
-    })
+    const { name, value } = e.target
+
+    setForm(prev => ({
+      ...prev,
+      [name]: value
+    }))
   }
 
   // Reset form
@@ -87,20 +91,15 @@ function App() {
         ]
       }
 
-      await createStudent({
-    name: form.name,
-    rollNumber: form.rollNumber,
-    email: form.email,
-    marks: [
-        {
-            subject: form.subject,
-            score: Number(form.marks)
-        }
-    ]
-})
+      await createStudent(studentData)
+
+      setMessage('Student registered successfully!')
+
+      resetForm()
       await loadStudents()
 
     } catch (error) {
+      console.error('Registration error:', error)
       setMessage(error.message)
     } finally {
       setSubmitting(false)
@@ -119,11 +118,15 @@ function App() {
       marks: ''
     })
 
-    setMessage('Editing student details. Update the fields and save.')
-    window.scrollTo({ top: 0, behavior: 'smooth' })
+    setMessage('Editing student details.')
+
+    window.scrollTo({
+      top: 0,
+      behavior: 'smooth'
+    })
   }
 
-  // Save edited student
+  // Update student
   const handleUpdate = async (e) => {
     e.preventDefault()
 
@@ -145,6 +148,7 @@ function App() {
       await loadStudents()
 
     } catch (error) {
+      console.error('Update error:', error)
       setMessage(error.message)
     } finally {
       setSubmitting(false)
@@ -166,16 +170,21 @@ function App() {
 
       setMessage('Student deleted successfully!')
 
+      if (editingId === id) {
+        resetForm()
+      }
+
       await loadStudents()
 
     } catch (error) {
+      console.error('Delete error:', error)
       setMessage(error.message)
     }
   }
 
   // Search students
   const filteredStudents = students.filter((student) => {
-    const search = searchTerm.toLowerCase()
+    const search = searchTerm.toLowerCase().trim()
 
     return (
       (student.name || '').toLowerCase().includes(search) ||
@@ -192,6 +201,7 @@ function App() {
       <p>Register and manage student records</p>
 
       {/* Registration / Editing Form */}
+
       <form onSubmit={editingId ? handleUpdate : handleSubmit}>
 
         <input
@@ -254,23 +264,31 @@ function App() {
         </button>
 
         {editingId && (
-          <button type="button" onClick={() => {
-            resetForm()
-            setMessage('')
-          }}>
+          <button
+            type="button"
+            onClick={() => {
+              resetForm()
+              setMessage('')
+            }}
+          >
             Cancel
           </button>
         )}
 
       </form>
 
-      {/* Messages */}
-      {message && <p className="message">{message}</p>}
+      {/* Success / Error Messages */}
 
-      {/* Student List */}
+      {message && (
+        <p className="message">{message}</p>
+      )}
+
+      {/* Registered Students */}
+
       <h2>Registered Students</h2>
 
-      {/* Search */}
+      {/* Search Bar */}
+
       <input
         type="text"
         className="search-input"
@@ -280,8 +298,11 @@ function App() {
       />
 
       {/* Students Table */}
+
       {loading ? (
+
         <p>Loading students...</p>
+
       ) : (
 
         <table>
@@ -317,11 +338,11 @@ function App() {
                     <td>{student.email}</td>
 
                     <td>
-                      {marks.map((m) => m.subject).join(', ')}
+                      {marks.map(m => m.subject).join(', ')}
                     </td>
 
                     <td>
-                      {marks.map((m) => m.score).join(', ')}
+                      {marks.map(m => m.score).join(', ')}
                     </td>
 
                     <td>
@@ -357,7 +378,10 @@ function App() {
           </tbody>
 
         </table>
+
       )}
+
+      {/* Total Students */}
 
       <p>Total Students: {students.length}</p>
 
